@@ -2,6 +2,7 @@ from dotenv import load_dotenv
 import google.generativeai as genai
 import json
 import os
+import google.generativeai as genai
 
 # Load .env file
 load_dotenv()

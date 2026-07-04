@@ -5,8 +5,11 @@ openai
 python-pptx
 matplotlib
 seaborn
-flask
 streamlit
 python-dotenv
 google-generativeai
+requests
 e2b
+fastapi
+uvicorn
+tabulate

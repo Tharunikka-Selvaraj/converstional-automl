@@ -1,26 +1,21 @@
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 
 import pandas as pd
 from dotenv import load_dotenv
 
-# Load LLM and sandbox credentials from .env
 load_dotenv()
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 E2B_API_KEY = os.getenv("E2B_API_KEY")
-
-# Optional imports for sandbox / LLM integration
-try:
-    import google.generativeai as genai
-except ImportError:
-    genai = None
 
 try:
     from e2b import Sandbox
 except ImportError:
     Sandbox = None
+
+from backend.services.llm_service import generate_response
 
 ML_PIPELINE_RUN_PATH = Path(__file__).resolve().parents[2] / "ml_pipeline" / "ml pipeline" / "run.py"
 
@@ -28,6 +23,10 @@ ML_PIPELINE_RUN_PATH = Path(__file__).resolve().parents[2] / "ml_pipeline" / "ml
 def _load_run_module():
     if not ML_PIPELINE_RUN_PATH.exists():
         raise FileNotFoundError(f"Could not find run.py at {ML_PIPELINE_RUN_PATH}")
+
+    run_dir = str(ML_PIPELINE_RUN_PATH.parent)
+    if run_dir not in sys.path:
+        sys.path.insert(0, run_dir)
 
     spec = importlib.util.spec_from_file_location("ml_pipeline_run", str(ML_PIPELINE_RUN_PATH))
     module = importlib.util.module_from_spec(spec)
@@ -42,21 +41,7 @@ def _clean_json(text: str) -> str:
     return result
 
 
-def _require_model():
-    if genai is None:
-        raise ImportError(
-            "google.generativeai is not installed. Install with `pip install google-generativeai`."
-        )
-    if GEMINI_API_KEY is None:
-        raise EnvironmentError("GEMINI_API_KEY is not set in .env")
-
-    genai.configure(api_key=GEMINI_API_KEY)
-    return genai.GenerativeModel("gemini-2.5-flash")
-
-
 def detect_task(query: str) -> str:
-    model = _require_model()
-
     prompt = f"""
 You are a machine learning task classifier.
 
@@ -74,16 +59,11 @@ Return ONLY valid JSON.
 Example:
 {{"ml_task":"classification"}}
 """
-
-    response = model.generate_content(prompt)
-    text = _clean_json(response.text)
-    data = json.loads(text)
-    return data["ml_task"]
+    text = _clean_json(generate_response(prompt).text)
+    return json.loads(text)["ml_task"]
 
 
 def detect_target(query: str, columns: list[str]) -> str:
-    model = _require_model()
-
     prompt = f"""
 You are a target column detector for a dataset.
 
@@ -93,16 +73,16 @@ Dataset Columns:
 User Goal:
 {query}
 
-Return ONLY valid JSON.
-
-Example:
-{{"target_column":"Churn"}}
+Return ONLY valid JSON with exactly this key: {{"target_column":"<column name>"}}
 """
-
-    response = model.generate_content(prompt)
-    text = _clean_json(response.text)
-    data = json.loads(text)
-    return data["target_column"]
+    text = _clean_json(generate_response(prompt).text)
+    parsed = json.loads(text)
+    # handle variations like {"column": ...} or {"target": ...}
+    for key in ("target_column", "column", "target", "label"):
+        if key in parsed:
+            return parsed[key]
+    # fallback: return the first value in the response
+    return next(iter(parsed.values()))
 
 
 def create_sandbox():

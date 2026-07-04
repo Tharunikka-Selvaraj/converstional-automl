@@ -99,6 +99,17 @@ if run_clicked:
         try:
             result = run_analysis(query, temp_path)
             df = pd.read_csv(temp_path)
+        except Exception as exc:
+            err_msg = str(exc)
+            if any(term in err_msg.lower() for term in ["quota", "rate-limit", "too many requests", "429"]):
+                st.error(
+                    "Gemini quota exceeded or rate limit reached. Please wait a few moments and try again."
+                )
+            else:
+                st.error(f"Analysis failed: {err_msg}")
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
+            st.stop()
         finally:
             if os.path.exists(temp_path):
                 os.unlink(temp_path)

@@ -41,7 +41,8 @@ async def run_analysis(query: str = Form(...), file: UploadFile = File(...)):
         result = run_with_query(query, csv_path, use_sandbox=False)
         return result
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        detail = str(exc)
+        raise HTTPException(status_code=500, detail=detail)
     finally:
         try:
             if os.path.exists(csv_path):
