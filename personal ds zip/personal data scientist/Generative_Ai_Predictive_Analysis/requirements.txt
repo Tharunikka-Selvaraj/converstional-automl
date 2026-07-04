@@ -1,0 +1,12 @@
+pandas
+numpy
+scikit-learn
+openai
+python-pptx
+matplotlib
+seaborn
+flask
+streamlit
+python-dotenv
+google-generativeai
+e2b
